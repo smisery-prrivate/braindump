@@ -724,7 +724,7 @@
     <header>
       <div>
         <h1>Brain Relieve</h1>
-        <div class="version">v61</div>
+        <div class="version">v62</div>
       </div>
       <button id="openArchiveBtn">🔒 <span id="count">Archive</span></button>
     </header>
@@ -843,7 +843,7 @@
       <button id="syncOff" hidden>Sign out</button>
     </div>
     <div class="backuprow" id="nightlyRow">
-      <span>Every night at 4 am your five and overflow go back here, to pick fresh in the morning. Compass stays.</span>
+      <span>Every night at 4 am your five and overflow go back here. Picks made from 9 pm on count for the next day. Compass stays.</span>
       <button id="nightlyBtn"></button>
     </div>
     <div class="backuprow" id="catSettings">
@@ -1006,6 +1006,7 @@
   // Guest status pauses deletion but never resets the clock.
   // Expiry marks a tombstone (deleted: true) so other devices learn about it;
   // tombstones themselves are purged after 60 days.
+  const EVENING_MS = 7 * 3600000;   // v62: 9 pm, 7 h before the 4 am boundary
   const NIGHTLY_KEY = 'braindump.nightlyReset';   // '0' = off; default on
   const nightlyOn = () => { try { return localStorage.getItem(NIGHTLY_KEY) !== '0'; } catch (e) { return true; } };
   // the day ends at 4 am, so a late evening still counts as today
@@ -1034,8 +1035,9 @@
       // Only what was last touched before the boundary, and with the boundary as the stamp, so a pick
       // made today on another device always wins over this reset.
       if (nightlyOn() && !it.deleted && !it.vault && !it.compass && (it.priority || it.guest)) {
+        // v62: picks made from 9 pm on count for the next day and survive this reset
         const b = dayBoundary(now);
-        if ((it.updated_at || it.created || 0) < b) {
+        if ((it.updated_at || it.created || 0) < b - EVENING_MS) {
           it.priority = null; it.guest = null; it.guestUsed = false;
           it.created = b;
           it.updated_at = b + 1;
