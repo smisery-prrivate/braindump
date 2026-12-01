@@ -610,6 +610,9 @@
   .arch.guest .age { color: #b45309; }
   .arch.recur { background: #f0fdfa; border-color: #99f6e4; color: #115e59; }
   .arch.recur .age { color: #0f766e; }
+  .arch.sleep { background: transparent; border: 1.5px dashed #cbd5e1; color: #64748b; opacity: .75; }
+  .arch.sleep .age { color: #0f766e; }
+  .sleephead { margin-top: 18px; }
   .arch.blocked { animation: shake .4s; }
   @keyframes shake {
     0%,100% { transform: translateX(0); }
@@ -721,7 +724,7 @@
     <header>
       <div>
         <h1>Brain Relieve</h1>
-        <div class="version">v60</div>
+        <div class="version">v61</div>
       </div>
       <button id="openArchiveBtn">🔒 <span id="count">Archive</span></button>
     </header>
@@ -931,6 +934,20 @@
     if (ds.join('') === '12345') return 'Mon to Fri';
     if (ds.join('') === '60') return 'weekends';
     return 'every ' + ds.map(k => WEEKDAYS[k]).join(', ');
+  }
+  // the next day after today on which a repeat comes back (v61)
+  function nextDue(r, now) {
+    const d = new Date(now || Date.now()); d.setHours(0, 0, 0, 0);
+    for (let k = 0; k < 7; k++) {
+      d.setDate(d.getDate() + 1);
+      if (r === 'd' || repeatDays(r).includes(d.getDay())) return d.getTime();
+    }
+    return d.getTime();
+  }
+  function nextLabel(r) {
+    const t = new Date(); t.setHours(0, 0, 0, 0); t.setDate(t.getDate() + 1);
+    const n = nextDue(r);
+    return n === t.getTime() ? 'tomorrow' : WEEKDAYS[new Date(n).getDay()];
   }
   function setRepeat(it, r) {
     if (r) { it.repeat = r; it.cycle = repeatDue(r); it.vault = false; }
@@ -1512,7 +1529,33 @@
       attachLongPress(el, it);
       list.appendChild(el);
     }
-    $('archEmpty').hidden = visible.length > 0;
+    // v61: ticked-off repeating thoughts sleep at the bottom until their day; tap pulls one forward
+    const sleeping = items.filter(it => it.repeat && it.deleted).sort((a, b) => nextDue(a.repeat) - nextDue(b.repeat));
+    if (sleeping.length) {
+      const h = document.createElement('div');
+      h.className = 'archgroup sleephead';
+      const nm = document.createElement('span'); nm.textContent = '🔁 Sleeping until their day · tap to pull forward';
+      const cnt = document.createElement('span'); cnt.className = 'n'; cnt.textContent = sleeping.length;
+      h.append(nm, cnt);
+      list.appendChild(h);
+    }
+    for (const it of sleeping) {
+      const el = document.createElement('div');
+      el.className = 'arch sleep';
+      paintCat(el, catOf(it), it);
+      el.dataset.id = it.id;
+      const txt = document.createElement('div');
+      txt.className = 'txt';
+      txt.textContent = it.text;
+      const ag = document.createElement('div');
+      ag.className = 'age';
+      ag.textContent = '🔁 next ' + nextLabel(it.repeat);
+      el.append(txt, ag); placeWho(el);
+      el.addEventListener('click', () => toRecurring(it, 'Pulled forward into Recurring.'));
+      attachLongPress(el, it);
+      list.appendChild(el);
+    }
+    $('archEmpty').hidden = visible.length + sleeping.length > 0;
     const g = guests().length;
     $('archCount').textContent = `${marks()} / ${MAX_MARKS} picked` + (g ? ` · ${g} overflow` : '');
     renderBackupHint();
@@ -1688,12 +1731,12 @@
     tryGuest(it, el);
   }
 
-  function toRecurring(it) {
+  function toRecurring(it, msg) {
     it.priority = null; it.guest = null; it.guestUsed = false; it.compass = false; delete it.compassPrev;
     it.deleted = false; delete it.deletedBy; it.vault = false;
     save(); rerender();
     if ($('archiveScreen').classList.contains('active')) renderArchive();
-    flash('Repeating thoughts live in Recurring.');
+    flash(msg || 'Repeating thoughts live in Recurring.');
   }
   // any thought in the archive may take an overflow spot (v55: no more one-life rule)
   function tryGuest(it, el) {
