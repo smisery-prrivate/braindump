@@ -268,6 +268,9 @@
     gap: 10px;
   }
   .card .txt { flex: 1; }
+  .moonbtn { flex: none; width: 30px; height: 30px; margin-right: 8px; border-radius: 50%; border: 1.5px dashed #94a3b8;
+    background: transparent; font-size: 14px; line-height: 1; padding: 0; filter: grayscale(1); opacity: .55; cursor: pointer; }
+  .moonbtn.on { border: 1.5px solid #6366f1; background: #eef2ff; filter: none; opacity: 1; }
   .donebtn {
     flex: none;
     width: 30px;
@@ -724,7 +727,7 @@
     <header>
       <div>
         <h1>Brain Relieve</h1>
-        <div class="version">v62</div>
+        <div class="version">v63</div>
       </div>
       <button id="openArchiveBtn">🔒 <span id="count">Archive</span></button>
     </header>
@@ -1234,6 +1237,7 @@
       clist.appendChild(el);
     }
     $('compassHead').hidden = cs.length === 0;
+    const evening = isEvening();
     const five = items.filter(it => !it.deleted && !it.vault && it.priority)
       .sort((a, b) => (a.priority === b.priority) ? b.created - a.created : (a.priority === 'dark' ? -1 : 1));
     const list = $('fiveList');
@@ -1245,7 +1249,7 @@
       const txt = document.createElement('div');
       txt.className = 'txt';
       txt.textContent = it.text;
-      el.append(txt, doneBtn(it)); placeWho(el);
+      el.append(txt); if (evening) el.append(moonBtn(it)); el.append(doneBtn(it)); placeWho(el);
       // tap flips the weight (light <-> dark); removal stays behind the archive ritual or the check
       el.addEventListener('click', () => {
         it.priority = it.priority === 'dark' ? 'light' : 'dark';
@@ -1272,7 +1276,7 @@
       const left = document.createElement('div');
       left.className = 'left';
       left.textContent = `${guestHoursLeft(it)} h left`;
-      el.append(txt, left, doneBtn(it)); placeWho(el);
+      el.append(txt, left); if (evening) el.append(moonBtn(it)); el.append(doneBtn(it)); placeWho(el);
       attachLongPress(el, it);
       glist.appendChild(el);
     }
@@ -2013,6 +2017,28 @@
 
   // ---------- letting go: delete anywhere, no friction, 5s undo ----------
   let lastDeleted = null, undoTimer;
+  // v63: from 9 pm a 🌙 on each pick in the five and overflow; lit = stays for tomorrow
+  const eveningStart = now => dayBoundary(now) + 24 * 3600000 - EVENING_MS;   // 9 pm of the current day
+  const isEvening = () => nightlyOn() && Date.now() >= eveningStart(Date.now());
+  const isKept = it => (it.updated_at || 0) >= eveningStart(Date.now());
+  function moonBtn(it) {
+    const b = document.createElement('button');
+    const kept = isKept(it);
+    b.className = 'moonbtn' + (kept ? ' on' : '');
+    b.title = kept ? 'Stays for tomorrow' : 'Keep for tomorrow';
+    b.textContent = '🌙';
+    b.addEventListener('click', e => {
+      e.stopPropagation();
+      if (isKept(it)) { flash('Stays for tomorrow. To drop it, take it out of the list.'); return; }
+      it.updated_at = Date.now();
+      snap[it.id] = sigOf(it);
+      pushIds.add(it.id); savePushIds();
+      saveLocal(); scheduleSync();
+      renderMain();
+      flash('Stays for tomorrow.');
+    });
+    return b;
+  }
   function doneBtn(it) {
     const b = document.createElement('button');
     b.className = 'donebtn';
