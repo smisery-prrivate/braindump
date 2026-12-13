@@ -727,7 +727,7 @@
     <header>
       <div>
         <h1>Brain Relieve</h1>
-        <div class="version">v63</div>
+        <div class="version">v64</div>
       </div>
       <button id="openArchiveBtn">🔒 <span id="count">Archive</span></button>
     </header>
@@ -2200,7 +2200,7 @@
     el.addEventListener('pointerdown', e => {
       // presses that start on the check button belong to the button — capturing the
       // pointer here would re-target the mouse click onto the card (prioritize!)
-      if (e.target && e.target.closest && e.target.closest('.donebtn')) return;
+      if (e.target && e.target.closest && e.target.closest('.donebtn, .moonbtn')) return;   // v64: 🌙 too
       sx = e.clientX; sy = e.clientY;
       try { el.setPointerCapture(e.pointerId); } catch (err) { /* synthetic events */ }
       timer = setTimeout(() => {
